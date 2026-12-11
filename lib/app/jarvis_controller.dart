@@ -8,9 +8,10 @@ import 'package:path_provider/path_provider.dart';
 import '../audio/voice_codec.dart';
 import '../brain/agent.dart';
 import '../brain/chat_model.dart';
+import '../brain/language.dart';
 import '../brain/long_term_memory.dart';
 import '../brain/openai_style_model.dart';
-import '../brain/reply_shaping.dart';
+import '../brain/prompt.dart';
 import '../conversation/conversation.dart';
 import '../link/ble_robot_link.dart';
 import '../speech/apple_speech.dart';
@@ -36,6 +37,11 @@ class JarvisController {
   final ValueNotifier<VoiceQuality?> voice = ValueNotifier(null);
   final ValueNotifier<bool> echoTest = ValueNotifier(false);
 
+  /// The language Jarvis hears and speaks, and how the phone recognises it.
+  final ValueNotifier<Language> language = ValueNotifier(Language.english);
+  final ValueNotifier<LanguageSupport?> languageSupport = ValueNotifier(null);
+  bool _allowServer = false;
+
   late final Conversation conversation;
   late BrainSettings settings;
   final MemoryFile _memory = MemoryFile();
@@ -60,6 +66,9 @@ class JarvisController {
     try {
       await rounds.open();
       settings = await store.load();
+      final speech = await store.loadSpeech();
+      language.value = speech.language;
+      _allowServer = speech.allowServerRecognition;
       final memory = await _memory.load();
       chat.restore(memory.chat);
       final kept = newerNotes((memory.notes, memory.notesAt), await _cloud.read());
@@ -92,7 +101,7 @@ class JarvisController {
         robotConnected.value = up;
         rounds.note(up ? 'robot connected' : 'robot lost');
       });
-      await refreshVoice();
+      await _applyLanguage();
       ready.value = true;
       unawaited(link.start());
     } catch (e) {
@@ -107,7 +116,7 @@ class JarvisController {
           apiKey: settings.apiKey,
           model: settings.model,
         ),
-        systemPrompt: systemPrompt,
+        systemPrompt: systemPromptFor(language.value),
       )..notes = notes.value;
 
   /// Looks again at which voices are installed (after a visit to iOS Settings).
@@ -119,6 +128,34 @@ class JarvisController {
     } catch (e) {
       debugPrint('controller: voice quality unknown: $e');
     }
+  }
+
+  /// What the phone can do in [candidate], to decide before switching.
+  Future<LanguageSupport> supportFor(Language candidate) =>
+      AppleSpeech.instance.languageSupport(candidate.locale);
+
+  /// Switches the language. The conversation carries on. [allowServer]
+  /// must only be true when the person agreed to send speech to Apple.
+  Future<void> setLanguage(Language next, {required bool allowServer}) async {
+    language.value = next;
+    _allowServer = allowServer;
+    await store.saveSpeech(SpeechSettings(language: next, allowServerRecognition: allowServer));
+    await _applyLanguage();
+    rounds.note('language: ${next.name}, recognition ${languageSupport.value?.recognition.name}');
+  }
+
+  Future<void> _applyLanguage() async {
+    final now = language.value;
+    _brainAgent.systemPrompt = systemPromptFor(now);
+    _longTerm.language = now;
+    conversation.apology = now.apology;
+    try {
+      await AppleSpeech.instance.setLanguage(now.locale, allowServer: _allowServer);
+      languageSupport.value = await supportFor(now);
+    } catch (e) {
+      debugPrint('controller: could not set the language: $e');
+    }
+    await refreshVoice();
   }
 
   Future<void> saveSettings(BrainSettings next) async {

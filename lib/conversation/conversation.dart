@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../audio/end_of_speech.dart';
 import '../audio/voice_codec.dart';
 import '../brain/agent.dart';
+import '../brain/language.dart';
 import '../brain/reply_shaping.dart';
 import '../link/robot_link.dart';
 import '../speech/speech.dart';
@@ -45,7 +46,8 @@ class Conversation {
     DateTime Function() now = DateTime.now,
   }) : _sender = SpeechSender(link: link, codec: codec, now: now);
 
-  static const String apology = "Sorry, I can't reach my brain right now.";
+  /// Said when the brain gives no answer. May be replaced (a new language).
+  String apology = Language.english.apology;
 
   /// How long the brain may take before the first sentence.
   Duration thinkingTimeout = const Duration(seconds: 20);

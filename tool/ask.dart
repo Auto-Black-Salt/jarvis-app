@@ -7,32 +7,37 @@
 import 'dart:io';
 
 import 'package:jarvis/brain/agent.dart';
+import 'package:jarvis/brain/language.dart';
+import 'package:jarvis/brain/prompt.dart';
 import 'package:jarvis/brain/openai_style_model.dart';
 import 'package:jarvis/brain/reply_shaping.dart';
 
 Future<void> main(List<String> args) async {
   var url = 'http://192.168.0.26:1234';
   var modelName = 'openai/gpt-oss-20b';
+  var language = Language.english;
   final words = <String>[];
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--url' && i + 1 < args.length) {
       url = args[++i];
     } else if (args[i] == '--model' && i + 1 < args.length) {
       modelName = args[++i];
+    } else if (args[i] == '--lang' && i + 1 < args.length) {
+      language = Language.fromCode(args[++i]);
     } else {
       words.add(args[i]);
     }
   }
   if (words.isEmpty) {
     stderr.writeln(
-      'usage: dart run tool/ask.dart [--url U] [--model M] "question"',
+      'usage: dart run tool/ask.dart [--url U] [--model M] [--lang en|hu] "question"',
     );
     exit(64);
   }
 
   final agent = Agent(
     model: OpenAiStyleModel(baseUrl: Uri.parse(url), model: modelName),
-    systemPrompt: systemPrompt,
+    systemPrompt: systemPromptFor(language),
   );
   // Each argument is one question; they are asked one after the other in the
   // same conversation, so a later one may refer to an earlier one.

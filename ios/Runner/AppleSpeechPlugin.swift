@@ -41,8 +41,18 @@ final class AppleSpeechPlugin: NSObject, FlutterPlugin {
     case "sttCancel":
       sttCancel()
       result(nil)
+    case "languageSupport":
+      let args = call.arguments as? [String: Any]
+      result(languageSupport(args?["locale"] as? String ?? "en-US"))
+    case "setLanguage":
+      let args = call.arguments as? [String: Any]
+      sttCancel()
+      locale = args?["locale"] as? String ?? "en-US"
+      allowServer = args?["allowServer"] as? Bool ?? false
+      recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale))
+      result(nil)
     case "ttsVoiceQuality":
-      result(Self.qualityName(Self.bestVoice()))
+      result(Self.qualityName(Self.bestVoice(locale)))
     case "ttsSpeak":
       let args = call.arguments as? [String: Any]
       ttsSpeak(id: args?["id"] as? Int ?? 0, text: args?["text"] as? String ?? "")
@@ -60,7 +70,27 @@ final class AppleSpeechPlugin: NSObject, FlutterPlugin {
   private static let micFormat = AVAudioFormat(
     commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
 
+  /// The language heard and spoken, as a locale such as "en-US" or "hu-HU".
+  private var locale = "en-US"
+  /// Whether speech may go to Apple's servers when the phone cannot
+  /// recognise the language by itself. Only true when the person agreed.
+  private var allowServer = false
   private lazy var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+
+  /// What this phone can do in a language: how it would recognise speech
+  /// ("onDevice", "server" or "none") and how good its best voice is.
+  private func languageSupport(_ locale: String) -> [String: String] {
+    var recognition = "none"
+    if let r = SFSpeechRecognizer(locale: Locale(identifier: locale)) {
+      recognition = r.supportsOnDeviceRecognition ? "onDevice" : "server"
+    }
+    let prefix = String(locale.prefix(2))
+    let hasVoice = AVSpeechSynthesisVoice.speechVoices().contains { $0.language.hasPrefix(prefix) }
+    return [
+      "recognition": recognition,
+      "voice": hasVoice ? Self.qualityName(Self.bestVoice(locale)) : "none",
+    ]
+  }
   private var request: SFSpeechAudioBufferRecognitionRequest?
   private var task: SFSpeechRecognitionTask?
   /// Goes up with every utterance, so that a late answer for an old one is ignored.
@@ -76,7 +106,8 @@ final class AppleSpeechPlugin: NSObject, FlutterPlugin {
         result(FlutterError(code: "unavailable", message: "Speech recognition is not available", details: nil))
         return
       }
-      guard recognizer.supportsOnDeviceRecognition else {
+      let onDevice = recognizer.supportsOnDeviceRecognition
+      guard onDevice || self.allowServer else {
         result(FlutterError(code: "not_on_device", message: "On-device recognition is not available", details: nil))
         return
       }
@@ -87,7 +118,8 @@ final class AppleSpeechPlugin: NSObject, FlutterPlugin {
       self.finished = false
 
       let request = SFSpeechAudioBufferRecognitionRequest()
-      request.requiresOnDeviceRecognition = true  // nothing is sent to Apple
+      // On the phone itself whenever it can: then nothing is sent to Apple.
+      request.requiresOnDeviceRecognition = onDevice
       request.shouldReportPartialResults = true
       if #available(iOS 16.0, *) { request.addsPunctuation = true }
       self.request = request
@@ -199,14 +231,16 @@ final class AppleSpeechPlugin: NSObject, FlutterPlugin {
     return voice.quality == .enhanced ? 2 : 1
   }
 
-  /// The best English voice installed; among equals, American English.
-  private static func bestVoice() -> AVSpeechSynthesisVoice? {
-    let english = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
-    return english.max { a, b in
-      let ra = rank(a) * 2 + (a.language == "en-US" ? 1 : 0)
-      let rb = rank(b) * 2 + (b.language == "en-US" ? 1 : 0)
+  /// The best installed voice of the locale's language; among equals, the
+  /// one of the locale itself (American English rather than British).
+  private static func bestVoice(_ locale: String) -> AVSpeechSynthesisVoice? {
+    let prefix = String(locale.prefix(2))
+    let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(prefix) }
+    return voices.max { a, b in
+      let ra = rank(a) * 2 + (a.language == locale ? 1 : 0)
+      let rb = rank(b) * 2 + (b.language == locale ? 1 : 0)
       return ra < rb
-    } ?? AVSpeechSynthesisVoice(language: "en-US")
+    } ?? AVSpeechSynthesisVoice(language: locale)
   }
 
   private static func qualityName(_ voice: AVSpeechSynthesisVoice?) -> String {
@@ -220,7 +254,7 @@ final class AppleSpeechPlugin: NSObject, FlutterPlugin {
 
   private func ttsSpeak(id: Int, text: String) {
     let utterance = AVSpeechUtterance(string: text)
-    utterance.voice = Self.bestVoice()
+    utterance.voice = Self.bestVoice(locale)
     ttsQueue.async { self.speakingId = id }
     var converter: AVAudioConverter?
 

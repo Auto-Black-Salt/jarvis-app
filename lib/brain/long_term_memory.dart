@@ -1,5 +1,6 @@
 import 'agent.dart';
 import 'chat_model.dart';
+import 'language.dart';
 
 /// Jarvis's lasting memory: short notes about the person and about what was
 /// talked about. When a conversation grows long, its older part is taken out
@@ -30,6 +31,9 @@ You get the notes so far and a part of a conversation. Write the new notes that 
 - Leave out small talk, greetings and anything Jarvis could not answer.
 Write plain short lines, at most 250 words in all. Write only the notes, nothing else.''';
 
+  /// The language the notes are written in.
+  Language language = Language.english;
+
   /// May be replaced (new settings).
   ChatModel model;
   String notes;
@@ -51,7 +55,10 @@ Write plain short lines, at most 250 words in all. Write only the notes, nothing
     final written = StringBuffer();
     try {
       final events = model.send([
-        const ChatMessage(role: 'system', content: _instructions),
+        ChatMessage(
+          role: 'system',
+          content: '$_instructions\nWrite the notes in ${language.name}.',
+        ),
         ChatMessage(
           role: 'user',
           content:

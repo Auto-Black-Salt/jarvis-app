@@ -31,7 +31,8 @@ class Agent {
   static const int maxToolRounds = 5;
 
   final ChatModel model;
-  final String systemPrompt;
+  /// May be replaced between questions (a new language).
+  String systemPrompt;
   final Map<String, Tool> _tools;
 
   /// What Jarvis remembers from before this conversation. Told to the

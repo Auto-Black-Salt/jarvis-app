@@ -199,6 +199,19 @@ void main() {
     });
   });
 
+  test('the apology is said in the language that was set', () {
+    fakeAsync((async) {
+      final rig = Rig();
+      rig.conversation.apology = 'Bocsánat, most nem érem el az agyamat.';
+      rig.stt.transcripts.add('mennyi az idő');
+      rig.model.fails();
+      rig.wake();
+      rig.personSpeaks(async);
+      async.elapse(const Duration(seconds: 3));
+      expect(rig.tts.spoken, ['Bocsánat, most nem érem el az agyamat.']);
+    });
+  });
+
   test('a model that never answers is apologised for after twenty seconds', () {
     fakeAsync((async) {
       final rig = Rig();

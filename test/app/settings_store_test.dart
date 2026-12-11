@@ -1,14 +1,30 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis/app/settings_store.dart';
+import 'package:jarvis/brain/language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+  });
+
+  test('a new phone speaks English and keeps speech on the phone', () async {
+    final s = await SettingsStore().loadSpeech();
+    expect(s.language, Language.english);
+    expect(s.allowServerRecognition, isFalse);
+  });
+
+  test('the chosen language is remembered', () async {
+    await SettingsStore()
+        .saveSpeech(const SpeechSettings(language: Language.hungarian, allowServerRecognition: true));
+    final s = await SettingsStore().loadSpeech();
+    expect(s.language, Language.hungarian);
+    expect(s.allowServerRecognition, isTrue);
   });
 
   test('a new phone gets the defaults', () async {

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'home_page.dart' show jarvisDark, jarvisGlow;
 import 'jarvis_controller.dart';
+import '../brain/language.dart';
+import '../speech/speech.dart';
 import 'settings_store.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -20,6 +22,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late final _key = TextEditingController(text: widget.controller.settings.apiKey ?? '');
   String? _addressError;
   String? _saved;
+  String? _languageNote;
   double? _volume;
   Timer? _volumeDebounce;
 
@@ -62,6 +65,65 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (e) {
       if (mounted) setState(() => _saved = 'Could not save: $e');
     }
+  }
+
+  Future<void> _chooseLanguage(Language next) async {
+    final c = widget.controller;
+    if (next == c.language.value) return;
+    final LanguageSupport support;
+    try {
+      support = await c.supportFor(next);
+    } catch (e) {
+      if (mounted) setState(() => _languageNote = 'Could not ask the phone: $e');
+      return;
+    }
+    if (!mounted) return;
+    if (support.recognition == Recognition.none) {
+      setState(() => _languageNote = 'This phone cannot recognise ${next.name} speech.');
+      return;
+    }
+    var allowServer = false;
+    if (support.recognition == Recognition.server) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF0C1320),
+          title: Text('Send ${next.name} speech to Apple?',
+              style: const TextStyle(color: Colors.white)),
+          content: Text(
+              'This phone cannot recognise ${next.name} by itself. What you say to Jarvis '
+              'would be sent to Apple to be turned into text.',
+              style: const TextStyle(color: Colors.white70)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Allow and switch')),
+          ],
+        ),
+      );
+      if (yes != true) return;
+      allowServer = true;
+    }
+    await c.setLanguage(next, allowServer: allowServer);
+    if (mounted) setState(() => _languageNote = null);
+  }
+
+  static String _supportText(Language language, LanguageSupport? support) {
+    if (support == null) return '';
+    final hearing = switch (support.recognition) {
+      Recognition.onDevice => 'Speech is recognised on this phone; nothing is sent away.',
+      Recognition.server => 'Speech is sent to Apple to be recognised.',
+      Recognition.none => 'This phone cannot recognise ${language.name} speech.',
+    };
+    final voice = switch (support.voice) {
+      null => 'No ${language.name} voice is installed.',
+      VoiceQuality.compact => 'Voice: basic. A better one can be downloaded in iOS Settings.',
+      VoiceQuality.enhanced => 'Voice: Enhanced.',
+      VoiceQuality.premium => 'Voice: Premium.',
+    };
+    return '$hearing\n$voice';
   }
 
   void _volumeChanged(double v) {
@@ -130,6 +192,34 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(_saved!, style: const TextStyle(color: Colors.white60)),
             ),
+          const _Heading('Language'),
+          ListenableBuilder(
+            listenable: Listenable.merge([c.language, c.languageSupport]),
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SegmentedButton<Language>(
+                  style: SegmentedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    selectedForegroundColor: jarvisDark,
+                    selectedBackgroundColor: jarvisGlow,
+                    side: const BorderSide(color: Colors.white24),
+                  ),
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final l in Language.values) ButtonSegment(value: l, label: Text(l.name)),
+                  ],
+                  selected: {c.language.value},
+                  onSelectionChanged: (chosen) => _chooseLanguage(chosen.first),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _languageNote ?? _supportText(c.language.value, c.languageSupport.value),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13, height: 1.35),
+                ),
+              ],
+            ),
+          ),
           const _Heading('Robot volume'),
           ValueListenableBuilder(
             valueListenable: c.robotConnected,

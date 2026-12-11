@@ -20,6 +20,24 @@ class AppleSpeech {
   late final SpeechToText stt = _AppleSpeechToText(this);
   late final TextToSpeech tts = _AppleTextToSpeech(this);
 
+  /// What this phone can do in a language (a locale such as 'hu-HU').
+  Future<LanguageSupport> languageSupport(String locale) async {
+    final data =
+        await _channel.invokeMapMethod<String, String>('languageSupport', {'locale': locale});
+    return LanguageSupport(
+      recognition: Recognition.values.firstWhere(
+        (r) => r.name == data?['recognition'],
+        orElse: () => Recognition.none,
+      ),
+      voice: VoiceQuality.values.where((q) => q.name == data?['voice']).firstOrNull,
+    );
+  }
+
+  /// Switches hearing and speaking to a language. [allowServer] lets speech
+  /// go to Apple when the phone cannot recognise the language by itself.
+  Future<void> setLanguage(String locale, {required bool allowServer}) => _channel
+      .invokeMethod<void>('setLanguage', {'locale': locale, 'allowServer': allowServer});
+
   int _nextId = 1;
   final Map<int, StreamController<Int16List>> _speaking = {};
 

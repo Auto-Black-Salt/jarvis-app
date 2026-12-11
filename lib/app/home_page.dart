@@ -59,7 +59,7 @@ class _HomePageState extends State<HomePage>
             if (!c.ready.value) return const _Message('Starting…');
             return ListenableBuilder(
               listenable: Listenable.merge(
-                  [c.robotConnected, c.conversation.state, c.chat, c.voice, c.echoTest]),
+                  [c.robotConnected, c.conversation.state, c.chat, c.voice, c.echoTest, c.language]),
               builder: (context, _) => _body(context, c),
             );
           },
@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage>
             ],
           ),
           if (c.voice.value == VoiceQuality.compact)
-            const _Banner('Download a Premium English voice in iOS Settings'),
+            _Banner('Download a better ${c.language.value.name} voice in iOS Settings'),
           if (c.echoTest.value) const _Banner('Speech test: Jarvis repeats what it hears'),
           Expanded(
             child: Stack(

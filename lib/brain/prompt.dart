@@ -1,3 +1,5 @@
+import 'language.dart';
+
 /// The faces Jarvis can make. The model picks one per reply.
 const emotions = [
   'neutral',
@@ -26,3 +28,13 @@ Rules for every reply:
 - Write numbers and units the way they are spoken.
 - If you do not know something, say so briefly.
 - Answer in English.''';
+
+/// The instructions for a conversation in [language]. The face names stay
+/// English: they are for the robot, not for the listener.
+String systemPromptFor(Language language) => language == Language.english
+    ? systemPrompt
+    : systemPrompt.replaceFirst(
+        '- Answer in English.',
+        '- Answer in ${language.name}, always, even when the question seems to be in another '
+            'language. Only the face in square brackets stays one of the English words above.',
+      );

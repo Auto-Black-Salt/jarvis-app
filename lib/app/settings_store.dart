@@ -1,6 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../brain/language.dart';
+
 /// Where the brain's language model lives.
 class BrainSettings {
   const BrainSettings({required this.baseUrl, required this.model, this.apiKey});
@@ -26,6 +28,16 @@ class BrainSettings {
   }
 }
 
+/// How Jarvis hears and speaks.
+class SpeechSettings {
+  const SpeechSettings({this.language = Language.english, this.allowServerRecognition = false});
+  final Language language;
+
+  /// Whether speech may be sent to Apple to be recognised, for a language
+  /// the phone cannot recognise by itself. Off unless the person agreed.
+  final bool allowServerRecognition;
+}
+
 /// Keeps the settings between launches. The address and the model name are
 /// ordinary preferences; the key is a secret and lives only in the Keychain.
 class SettingsStore {
@@ -39,6 +51,23 @@ class SettingsStore {
     // copied to another device or into a backup.
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
+
+  static const _language = 'speech.language';
+  static const _allowServer = 'speech.allow_server';
+
+  Future<SpeechSettings> loadSpeech() async {
+    final prefs = await SharedPreferences.getInstance();
+    return SpeechSettings(
+      language: Language.fromCode(prefs.getString(_language)),
+      allowServerRecognition: prefs.getBool(_allowServer) ?? false,
+    );
+  }
+
+  Future<void> saveSpeech(SpeechSettings settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_language, settings.language.code);
+    await prefs.setBool(_allowServer, settings.allowServerRecognition);
+  }
 
   Future<BrainSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
