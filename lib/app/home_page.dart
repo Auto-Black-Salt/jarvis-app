@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../conversation/conversation.dart';
 import '../speech/speech.dart';
+import 'chat_log_view.dart';
 import 'jarvis_controller.dart';
 import 'settings_page.dart';
 
@@ -57,7 +58,7 @@ class _HomePageState extends State<HomePage>
             if (!c.ready.value) return const _Message('Starting…');
             return ListenableBuilder(
               listenable: Listenable.merge(
-                  [c.robotConnected, c.conversation.state, c.lastExchange, c.voice, c.echoTest]),
+                  [c.robotConnected, c.conversation.state, c.chat, c.voice, c.echoTest]),
               builder: (context, _) => _body(context, c),
             );
           },
@@ -68,7 +69,7 @@ class _HomePageState extends State<HomePage>
 
   Widget _body(BuildContext context, JarvisController c) {
     final state = c.robotConnected.value ? c.conversation.state.value : ConversationState.disconnected;
-    final last = c.lastExchange.value;
+    final chatting = c.chat.value.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -90,32 +91,49 @@ class _HomePageState extends State<HomePage>
           if (c.voice.value == VoiceQuality.compact)
             const _Banner('Download a Premium English voice in iOS Settings'),
           if (c.echoTest.value) const _Banner('Speech test: Jarvis repeats what it hears'),
-          const Spacer(),
-          SizedBox(
-            width: 220,
-            height: 220,
-            child: AnimatedBuilder(
-              animation: _pulse,
-              builder: (context, _) =>
-                  CustomPaint(painter: _OrbPainter(state: state, phase: _pulse.value)),
+          Expanded(
+            child: Stack(
+              children: [
+                // The face sits behind; the chat scrolls in front of it.
+                Align(
+                  alignment: const Alignment(0, -0.35),
+                  child: SizedBox(
+                    width: 260,
+                    height: 260,
+                    child: AnimatedBuilder(
+                      animation: _pulse,
+                      builder: (context, _) =>
+                          CustomPaint(painter: _OrbPainter(state: state, phase: _pulse.value)),
+                    ),
+                  ),
+                ),
+                if (chatting)
+                  Positioned.fill(child: ChatLogView(log: c.chat))
+                else
+                  Align(
+                    alignment: const Alignment(0, 0.75),
+                    child: Text(_hint(state),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white54, fontSize: 15)),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: 28),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            child: Text(
-              _title(state),
-              key: ValueKey(state),
-              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w500),
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 14),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: Text(
+                _title(state),
+                key: ValueKey(state),
+                style: TextStyle(
+                    color: chatting ? jarvisGlow : Colors.white,
+                    fontSize: chatting ? 15 : 24,
+                    letterSpacing: chatting ? 1.5 : 0,
+                    fontWeight: FontWeight.w500),
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(_hint(state),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54, fontSize: 15)),
-          const Spacer(),
-          if (last != null) _LastExchange(last),
-          const SizedBox(height: 24),
         ],
       ),
     );
@@ -166,36 +184,6 @@ class _Banner extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(text, style: const TextStyle(color: Color(0xFFFFD08A), fontSize: 14)),
-      );
-}
-
-class _LastExchange extends StatelessWidget {
-  const _LastExchange(this.exchange);
-  final Exchange exchange;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0C1320),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x224DE8FF)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('You: ${exchange.heard}',
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white60, fontSize: 14)),
-            const SizedBox(height: 8),
-            Text(exchange.said,
-                maxLines: 6,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.35)),
-          ],
-        ),
       );
 }
 

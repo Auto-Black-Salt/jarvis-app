@@ -27,6 +27,7 @@ class Rig {
     );
     conversation.state.addListener(() => states.add(conversation.state.value));
     conversation.exchanges.listen(exchanges.add);
+    conversation.transcript.listen((s) => transcript.add('${s.byJarvis ? 'jarvis' : 'you'}: ${s.text}'));
     conversation.start();
   }
 
@@ -38,6 +39,7 @@ class Rig {
   late final Conversation conversation;
   final states = <ConversationState>[];
   final exchanges = <Exchange>[];
+  final transcript = <String>[];
 
   void wake() {
     link.robotConnects();
@@ -112,6 +114,8 @@ void main() {
       ]);
       expect(rig.link.sentAudioCount, 10); // two sentences of 300 ms
       expect(rig.tts.spoken, ['It is noon now.', 'Have a nice day.']);
+      expect(rig.transcript,
+          ['you: what time is it', 'jarvis: It is noon now.', 'jarvis: Have a nice day.']);
       expect(rig.exchanges.single.heard, 'what time is it');
       expect(rig.exchanges.single.said, 'It is noon now. Have a nice day.');
       expect(rig.exchanges.single.emotion, 'happy');

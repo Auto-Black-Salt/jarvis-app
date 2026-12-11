@@ -22,6 +22,13 @@ class Exchange {
   final String emotion;
 }
 
+/// Something that was just said, by the person or by Jarvis (one sentence).
+class Spoken {
+  const Spoken({required this.byJarvis, required this.text});
+  final bool byJarvis;
+  final String text;
+}
+
 /// The phone's side of talking with the robot: hears the question, asks the
 /// brain, and speaks the answer, while telling the robot what face to make.
 ///
@@ -58,6 +65,7 @@ class Conversation {
 
   final _state = ValueNotifier(ConversationState.disconnected);
   final _exchanges = StreamController<Exchange>.broadcast();
+  final _transcript = StreamController<Spoken>.broadcast();
   final _detector = EndOfSpeechDetector();
   final _subscriptions = <StreamSubscription<Object?>>[];
 
@@ -76,6 +84,10 @@ class Conversation {
   ValueListenable<ConversationState> get state => _state;
   Stream<Exchange> get exchanges => _exchanges.stream;
 
+  /// Everything said, as it is said: the question when it is understood,
+  /// then each sentence of the answer when Jarvis starts saying it.
+  Stream<Spoken> get transcript => _transcript.stream;
+
   void start() {
     if (_subscriptions.isNotEmpty) return;
     _subscriptions
@@ -91,6 +103,7 @@ class Conversation {
     }
     _subscriptions.clear();
     await _exchanges.close();
+    await _transcript.close();
   }
 
   // ---- from the robot ----
@@ -223,6 +236,7 @@ class Conversation {
     var emotionSent = false;
     var speaking = false;
     var failed = false;
+    _transcript.add(Spoken(byJarvis: false, text: heard));
 
     _thinkingTimer = Timer(thinkingTimeout, () {
       if (turn != _turn || speaking) return;
@@ -264,6 +278,7 @@ class Conversation {
       }
       await _send({'type': 'tts', 'state': 'sentence_start', 'text': sentence});
       said.add(sentence);
+      _transcript.add(Spoken(byJarvis: true, text: sentence));
       await _sender.send(tts.speak(sentence));
     }
 

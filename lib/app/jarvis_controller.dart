@@ -12,6 +12,7 @@ import '../conversation/conversation.dart';
 import '../link/ble_robot_link.dart';
 import '../speech/apple_speech.dart';
 import '../speech/speech.dart';
+import 'chat_log.dart';
 import 'diagnostics.dart';
 import 'settings_store.dart';
 
@@ -25,7 +26,7 @@ class JarvisController {
   final ValueNotifier<bool> ready = ValueNotifier(false);
   final ValueNotifier<String?> problem = ValueNotifier(null);
   final ValueNotifier<bool> robotConnected = ValueNotifier(false);
-  final ValueNotifier<Exchange?> lastExchange = ValueNotifier(null);
+  final ChatLog chat = ChatLog();
   final ValueNotifier<VoiceQuality?> voice = ValueNotifier(null);
   final ValueNotifier<bool> echoTest = ValueNotifier(false);
 
@@ -47,7 +48,7 @@ class JarvisController {
         tts: _tts,
         agent: _brain(),
       )..start();
-      conversation.exchanges.listen((e) => lastExchange.value = e);
+      conversation.transcript.listen(chat.add);
       link.connected.listen((up) {
         robotConnected.value = up;
         rounds.note(up ? 'robot connected' : 'robot lost');
