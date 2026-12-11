@@ -6,6 +6,7 @@ import '../conversation/conversation.dart';
 import '../speech/speech.dart';
 import 'chat_log_view.dart';
 import 'jarvis_controller.dart';
+import 'past_conversations_page.dart';
 import 'settings_page.dart';
 
 const jarvisDark = Color(0xFF05080F);
@@ -87,6 +88,12 @@ class _HomePageState extends State<HomePage>
                   onPressed: () => _newConversation(context, c),
                 ),
               IconButton(
+                tooltip: 'Past conversations',
+                icon: const Icon(Icons.history, color: Colors.white70),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => PastConversationsPage(archive: c.archive))),
+              ),
+              IconButton(
                 tooltip: 'Settings',
                 icon: const Icon(Icons.settings_outlined, color: Colors.white70),
                 onPressed: () => Navigator.of(context).push(
@@ -151,7 +158,7 @@ class _HomePageState extends State<HomePage>
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF0C1320),
         title: const Text('Start a new conversation?', style: TextStyle(color: Colors.white)),
-        content: const Text('The chat is cleared. Jarvis keeps short notes of it in its memory.',
+        content: const Text('This chat moves to your past conversations. Nothing is deleted, and Jarvis keeps short notes of it in its memory.',
             style: TextStyle(color: Colors.white70)),
         actions: [
           TextButton(

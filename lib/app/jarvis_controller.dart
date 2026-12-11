@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:opus_flutter/opus_flutter.dart' as opus_flutter;
+import 'package:path_provider/path_provider.dart';
 
 import '../audio/voice_codec.dart';
 import '../brain/agent.dart';
@@ -16,6 +17,7 @@ import '../speech/apple_speech.dart';
 import '../speech/speech.dart';
 import 'chat_log.dart';
 import 'cloud_notes.dart';
+import 'conversation_archive.dart';
 import 'diagnostics.dart';
 import 'memory_file.dart';
 import 'settings_store.dart';
@@ -37,6 +39,9 @@ class JarvisController {
   late final Conversation conversation;
   late BrainSettings settings;
   final MemoryFile _memory = MemoryFile();
+
+  /// Ended conversations. They are put away, never deleted.
+  final ConversationArchive archive = ConversationArchive(getApplicationDocumentsDirectory);
 
   /// The real brain. It stays (with what it remembers) while the speech
   /// test borrows the conversation.
@@ -126,10 +131,12 @@ class JarvisController {
   }
 
   /// Forgets the conversation and empties the chat. Nothing else ever does.
-  /// Forgets the conversation and empties the chat, after working what was
-  /// said into the long-term notes. Nothing else ever drops the chat.
+  /// Starts a new conversation: the one so far is put away under past
+  /// conversations (nothing is deleted) and worked into the long-term
+  /// notes; then the chat starts empty.
   Future<void> newConversation() async {
     _brainAgent.cancel();
+    await archive.add(_brainAgent.history, chat.value, endedAt: DateTime.now());
     await _compress(everything: true);
     _brainAgent.reset();
     chat.clear();
