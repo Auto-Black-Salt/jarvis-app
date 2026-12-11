@@ -6,10 +6,10 @@ import 'chat_model.dart';
 /// of the conversation and worked into the notes by the model, so that every
 /// question is sent with the notes and only the recent messages.
 class LongTermMemory {
-  LongTermMemory({required this.model, this.notes = '', DateTime Function() now = DateTime.now})
-    : _now = now;
+  LongTermMemory({required this.model, this.notes = '', this.now = DateTime.now});
 
-  final DateTime Function() _now;
+  /// The clock, so that the notes can carry real dates.
+  final DateTime Function() now;
 
   /// A conversation longer than this many messages is compressed...
   static const int compressAbove = 16;
@@ -55,7 +55,7 @@ Write plain short lines, at most 250 words in all. Write only the notes, nothing
         ChatMessage(
           role: 'user',
           content:
-              'Today is ${_now().toIso8601String().substring(0, 10)}.\n\n'
+              'Today is ${now().toIso8601String().substring(0, 10)}.\n\n'
               'Notes so far:\n${notes.isEmpty ? '(none)' : notes}\n\n'
               'Conversation:\n${said.join('\n')}',
         ),
