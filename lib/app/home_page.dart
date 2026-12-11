@@ -1,0 +1,260 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../conversation/conversation.dart';
+import '../speech/speech.dart';
+import 'jarvis_controller.dart';
+import 'settings_page.dart';
+
+const jarvisDark = Color(0xFF05080F);
+const jarvisGlow = Color(0xFF4DE8FF);
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key, required this.controller});
+  final JarvisController controller;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from iOS Settings: a better voice may have been installed.
+    if (state == AppLifecycleState.resumed && widget.controller.ready.value) {
+      widget.controller.refreshVoice();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    return Scaffold(
+      backgroundColor: jarvisDark,
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([c.ready, c.problem]),
+          builder: (context, _) {
+            if (c.problem.value != null) return _Message(c.problem.value!);
+            if (!c.ready.value) return const _Message('Starting…');
+            return ListenableBuilder(
+              listenable: Listenable.merge(
+                  [c.robotConnected, c.conversation.state, c.lastExchange, c.voice, c.echoTest]),
+              builder: (context, _) => _body(context, c),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, JarvisController c) {
+    final state = c.robotConnected.value ? c.conversation.state.value : ConversationState.disconnected;
+    final last = c.lastExchange.value;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Text('JARVIS',
+                  style: TextStyle(
+                      color: jarvisGlow, fontSize: 15, letterSpacing: 6, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Settings',
+                icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => SettingsPage(controller: c))),
+              ),
+            ],
+          ),
+          if (c.voice.value == VoiceQuality.compact)
+            const _Banner('Download a Premium English voice in iOS Settings'),
+          if (c.echoTest.value) const _Banner('Speech test: Jarvis repeats what it hears'),
+          const Spacer(),
+          SizedBox(
+            width: 220,
+            height: 220,
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (context, _) =>
+                  CustomPaint(painter: _OrbPainter(state: state, phase: _pulse.value)),
+            ),
+          ),
+          const SizedBox(height: 28),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: Text(
+              _title(state),
+              key: ValueKey(state),
+              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w500),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(_hint(state),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white54, fontSize: 15)),
+          const Spacer(),
+          if (last != null) _LastExchange(last),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  static String _title(ConversationState s) => switch (s) {
+        ConversationState.disconnected => 'Looking for the robot',
+        ConversationState.idle => 'Ready',
+        ConversationState.listening => 'Listening',
+        ConversationState.thinking => 'Thinking',
+        ConversationState.speaking => 'Speaking',
+      };
+
+  static String _hint(ConversationState s) => switch (s) {
+        ConversationState.disconnected => 'Switch the robot on and keep it nearby.',
+        ConversationState.idle => 'Say "Jarvis" to the robot.',
+        _ => 'You can lock the phone. Jarvis keeps working.',
+      };
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 16)),
+        ),
+      );
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0x33FFB84D),
+          border: Border.all(color: const Color(0x88FFB84D)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(text, style: const TextStyle(color: Color(0xFFFFD08A), fontSize: 14)),
+      );
+}
+
+class _LastExchange extends StatelessWidget {
+  const _LastExchange(this.exchange);
+  final Exchange exchange;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0C1320),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0x224DE8FF)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('You: ${exchange.heard}',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white60, fontSize: 14)),
+            const SizedBox(height: 8),
+            Text(exchange.said,
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.35)),
+          ],
+        ),
+      );
+}
+
+/// A glowing ring that shows what Jarvis is doing, in the robot's colours.
+class _OrbPainter extends CustomPainter {
+  _OrbPainter({required this.state, required this.phase});
+  final ConversationState state;
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 14;
+    final wave = (sin(phase * 2 * pi) + 1) / 2;
+    final dim = state == ConversationState.disconnected;
+    final strength = switch (state) {
+      ConversationState.disconnected => 0.25,
+      ConversationState.idle => 0.55 + 0.1 * wave,
+      ConversationState.listening => 0.6 + 0.4 * wave,
+      ConversationState.thinking => 0.7,
+      ConversationState.speaking => 0.75 + 0.25 * wave,
+    };
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..color = jarvisGlow.withValues(alpha: 0.35 * strength)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..color = (dim ? Colors.white38 : jarvisGlow).withValues(alpha: dim ? 0.4 : strength);
+
+    if (state == ConversationState.thinking || state == ConversationState.disconnected) {
+      // A running arc.
+      final start = phase * 2 * pi;
+      final rect = Rect.fromCircle(center: center, radius: radius);
+      canvas.drawArc(rect, start, pi * 0.7, false, glow);
+      canvas.drawArc(rect, start, pi * 0.7, false, ring);
+    } else {
+      final r = radius * (state == ConversationState.speaking ? 0.94 + 0.06 * wave : 1);
+      canvas.drawCircle(center, r, glow);
+      canvas.drawCircle(center, r, ring);
+    }
+
+    // Two eyes, as on the robot.
+    final eye = Paint()..color = (dim ? Colors.white24 : jarvisGlow.withValues(alpha: 0.9));
+    final open = state == ConversationState.listening ? 1.1 : 1.0;
+    for (final dx in [-34.0, 34.0]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: center + Offset(dx, -6), width: 26, height: 40 * open),
+          const Radius.circular(12),
+        ),
+        eye,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OrbPainter old) => old.state != state || old.phase != phase;
+}

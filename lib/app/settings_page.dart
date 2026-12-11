@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'home_page.dart' show jarvisDark, jarvisGlow;
+import 'jarvis_controller.dart';
+import 'settings_store.dart';
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key, required this.controller});
+  final JarvisController controller;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late final _address = TextEditingController(text: widget.controller.settings.baseUrl.toString());
+  late final _model = TextEditingController(text: widget.controller.settings.model);
+  late final _key = TextEditingController(text: widget.controller.settings.apiKey ?? '');
+  String? _addressError;
+  String? _saved;
+  double? _volume;
+  Timer? _volumeDebounce;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.readVolume().then((v) {
+      if (mounted && v != null) setState(() => _volume = v.toDouble());
+    });
+  }
+
+  @override
+  void dispose() {
+    _volumeDebounce?.cancel();
+    _address.dispose();
+    _model.dispose();
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final address = BrainSettings.parseAddress(_address.text);
+    if (address == null) {
+      setState(() => _addressError = 'This is not an address, for example http://192.168.0.26:1234');
+      return;
+    }
+    final model = _model.text.trim();
+    try {
+      await widget.controller.saveSettings(BrainSettings(
+        baseUrl: address,
+        model: model.isEmpty ? BrainSettings.defaultModel : model,
+        apiKey: _key.text.trim(),
+      ));
+      if (mounted) {
+        setState(() {
+          _addressError = null;
+          _saved = 'Saved. Jarvis uses it from the next question.';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _saved = 'Could not save: $e');
+    }
+  }
+
+  void _volumeChanged(double v) {
+    setState(() => _volume = v);
+    _volumeDebounce?.cancel();
+    _volumeDebounce = Timer(const Duration(milliseconds: 250), () {
+      widget.controller.setVolume(v.round());
+    });
+  }
+
+  InputDecoration _field(String label, {String? error, String? hint}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        errorText: error,
+        errorMaxLines: 2,
+        labelStyle: const TextStyle(color: Colors.white60),
+        hintStyle: const TextStyle(color: Colors.white30),
+        enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+        focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: jarvisGlow)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    const text = TextStyle(color: Colors.white, fontSize: 16);
+    return Scaffold(
+      backgroundColor: jarvisDark,
+      appBar: AppBar(
+        backgroundColor: jarvisDark,
+        foregroundColor: Colors.white,
+        title: const Text('Settings'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+        children: [
+          const _Heading('Brain'),
+          TextField(
+            controller: _address,
+            style: text,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: _field('Address', error: _addressError, hint: 'http://192.168.0.26:1234'),
+          ),
+          TextField(
+            controller: _model,
+            style: text,
+            autocorrect: false,
+            decoration: _field('Model', hint: BrainSettings.defaultModel),
+          ),
+          TextField(
+            controller: _key,
+            style: text,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: _field('Key (leave empty if the server needs none)'),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: jarvisGlow, foregroundColor: jarvisDark),
+            onPressed: _save,
+            child: const Text('Save'),
+          ),
+          if (_saved != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_saved!, style: const TextStyle(color: Colors.white60)),
+            ),
+          const _Heading('Robot volume'),
+          ValueListenableBuilder(
+            valueListenable: c.robotConnected,
+            builder: (context, connected, _) => connected
+                ? Row(
+                    children: [
+                      const Icon(Icons.volume_down, color: Colors.white54),
+                      Expanded(
+                        child: Slider(
+                          value: _volume ?? 70,
+                          max: 100,
+                          divisions: 20,
+                          activeColor: jarvisGlow,
+                          label: '${(_volume ?? 70).round()}',
+                          onChanged: _volumeChanged,
+                        ),
+                      ),
+                      const Icon(Icons.volume_up, color: Colors.white54),
+                    ],
+                  )
+                : const Text('The robot is not connected.',
+                    style: TextStyle(color: Colors.white54)),
+          ),
+          const _Heading('Speech test'),
+          ValueListenableBuilder(
+            valueListenable: c.echoTest,
+            builder: (context, on, _) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeThumbColor: jarvisGlow,
+              title: const Text('Repeat what I say', style: text),
+              subtitle: const Text(
+                'Without the brain. Every fourth answer waits 30 seconds.',
+                style: TextStyle(color: Colors.white54),
+              ),
+              value: on,
+              onChanged: c.setEchoTest,
+            ),
+          ),
+          const _Heading('Last rounds'),
+          ValueListenableBuilder(
+            valueListenable: c.rounds.lines,
+            builder: (context, lines, _) => Text(
+              lines.isEmpty ? 'Nothing yet.' : lines.reversed.take(30).join('\n\n'),
+              style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 28, bottom: 8),
+        child: Text(text.toUpperCase(),
+            style: const TextStyle(color: jarvisGlow, fontSize: 12, letterSpacing: 2.5)),
+      );
+}

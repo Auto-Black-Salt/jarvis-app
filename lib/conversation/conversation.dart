@@ -42,7 +42,7 @@ class Conversation {
   static const String apology = "Sorry, I can't reach my brain right now.";
 
   /// How long the brain may take before the first sentence.
-  static const Duration thinkingTimeout = Duration(seconds: 20);
+  Duration thinkingTimeout = const Duration(seconds: 20);
 
   /// A pause this long makes the next question a new conversation.
   static const Duration forgetAfter = Duration(minutes: 10);
@@ -51,7 +51,8 @@ class Conversation {
   final VoiceCodec codec;
   final SpeechToText stt;
   final TextToSpeech tts;
-  final Agent agent;
+  /// The brain. May be replaced between turns (new settings).
+  Agent agent;
   final DateTime Function() _now;
   final SpeechSender _sender;
 
