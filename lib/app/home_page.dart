@@ -3,10 +3,13 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../conversation/conversation.dart';
+import '../link/ble_robot_link.dart';
+import '../link/pairing.dart';
 import '../speech/speech.dart';
 import 'chat_log_view.dart';
 import 'jarvis_controller.dart';
 import 'past_conversations_page.dart';
+import 'scan_page.dart';
 import 'settings_page.dart';
 
 const jarvisDark = Color(0xFF05080F);
@@ -59,7 +62,7 @@ class _HomePageState extends State<HomePage>
             if (!c.ready.value) return const _Message('Starting…');
             return ListenableBuilder(
               listenable: Listenable.merge(
-                  [c.robotConnected, c.conversation.state, c.chat, c.voice, c.echoTest, c.language]),
+                  [c.robotConnected, c.conversation.state, c.chat, c.voice, c.echoTest, c.language, c.link.status]),
               builder: (context, _) => _body(context, c),
             );
           },
@@ -71,6 +74,8 @@ class _HomePageState extends State<HomePage>
   Widget _body(BuildContext context, JarvisController c) {
     final state = c.robotConnected.value ? c.conversation.state.value : ConversationState.disconnected;
     final chatting = c.chat.value.isNotEmpty;
+    final link = c.link.status.value;
+    final needsCode = link == LinkStatus.unpaired || link == LinkStatus.refused;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -125,20 +130,27 @@ class _HomePageState extends State<HomePage>
                 else
                   Align(
                     alignment: const Alignment(0, 0.75),
-                    child: Text(_hint(state),
+                    child: Text(_hint(state, link),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.white54, fontSize: 15)),
                   ),
               ],
             ),
           ),
+          if (needsCode)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: jarvisGlow, foregroundColor: jarvisDark),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text("Scan the robot's code"),
+              onPressed: () => scanRobot(context, c),
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 14),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: Text(
-                _title(state),
-                key: ValueKey(state),
+                _title(state, link),
+                key: ValueKey('$state $link'),
                 style: TextStyle(
                     color: chatting ? jarvisGlow : Colors.white,
                     fontSize: chatting ? 15 : 24,
@@ -172,19 +184,35 @@ class _HomePageState extends State<HomePage>
     if (yes == true) await c.newConversation();
   }
 
-  static String _title(ConversationState s) => switch (s) {
-        ConversationState.disconnected => 'Looking for the robot',
+  static String _title(ConversationState s, LinkStatus link) => switch (s) {
+        ConversationState.disconnected => switch (link) {
+            LinkStatus.unpaired => 'Not paired yet',
+            LinkStatus.refused => 'The robot does not know this phone',
+            _ => 'Looking for the robot',
+          },
         ConversationState.idle => 'Ready',
         ConversationState.listening => 'Listening',
         ConversationState.thinking => 'Thinking',
         ConversationState.speaking => 'Speaking',
       };
 
-  static String _hint(ConversationState s) => switch (s) {
-        ConversationState.disconnected => 'Switch the robot on and keep it nearby.',
+  static String _hint(ConversationState s, LinkStatus link) => switch (s) {
+        ConversationState.disconnected => switch (link) {
+            LinkStatus.unpaired => "Scan the code on the robot's screen to make it yours.",
+            LinkStatus.refused =>
+              'It was paired again. On the robot: swipe left, "Pair a phone", then scan the new code.',
+            _ => 'Switch the robot on and keep it nearby.',
+          },
         ConversationState.idle => 'Say "Jarvis" to the robot.',
         _ => 'You can lock the phone. Jarvis keeps working.',
       };
+}
+
+/// Opens the scanner and pairs with the robot whose code was read.
+Future<void> scanRobot(BuildContext context, JarvisController c) async {
+  final scanned = await Navigator.of(context)
+      .push(MaterialPageRoute<RobotPairing>(builder: (_) => const ScanPage()));
+  if (scanned != null) await c.pairWith(scanned);
 }
 
 class _Message extends StatelessWidget {

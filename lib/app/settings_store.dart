@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../brain/language.dart';
+import '../link/pairing.dart';
 
 /// Where the brain's language model lives.
 class BrainSettings {
@@ -51,6 +52,21 @@ class SettingsStore {
     // copied to another device or into a backup.
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
+
+  static const _pairing = 'robot.pairing';
+
+  /// The robot this phone belongs to; null before a code was scanned. The
+  /// key in it is a secret, so it lives in the Keychain like the API key.
+  Future<RobotPairing?> loadPairing() async {
+    try {
+      return RobotPairing.fromStored(await _keychain.read(key: _pairing));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> savePairing(RobotPairing pairing) =>
+      _keychain.write(key: _pairing, value: pairing.toStored());
 
   static const _language = 'speech.language';
   static const _allowServer = 'speech.allow_server';

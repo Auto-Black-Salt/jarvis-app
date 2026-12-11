@@ -35,6 +35,8 @@
 	<string>Jarvis uses Bluetooth to talk to your robot.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Jarvis talks to the language model on your network.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Jarvis uses the camera to scan the pairing code on the robot's screen.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Jarvis turns what you say to your robot into text, on this iPhone.</string>
 	<key>UIApplicationSceneManifest</key>

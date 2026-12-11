@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'home_page.dart' show jarvisDark, jarvisGlow;
+import 'home_page.dart' show jarvisDark, jarvisGlow, scanRobot;
 import 'jarvis_controller.dart';
 import '../brain/language.dart';
 import '../speech/speech.dart';
@@ -192,6 +192,27 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(_saved!, style: const TextStyle(color: Colors.white60)),
             ),
+          const _Heading('Robot'),
+          ValueListenableBuilder(
+            valueListenable: c.pairing,
+            builder: (context, pairing, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pairing == null
+                      ? 'No robot is paired with this phone.'
+                      : 'Paired with ${pairing.robotName}.',
+                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.qr_code_scanner, color: jarvisGlow),
+                  label: Text(pairing == null ? "Scan the robot's code" : 'Scan a new code',
+                      style: const TextStyle(color: jarvisGlow)),
+                  onPressed: () => scanRobot(context, c),
+                ),
+              ],
+            ),
+          ),
           const _Heading('Language'),
           ListenableBuilder(
             listenable: Listenable.merge([c.language, c.languageSupport]),

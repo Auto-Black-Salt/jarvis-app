@@ -14,6 +14,7 @@ import '../brain/openai_style_model.dart';
 import '../brain/prompt.dart';
 import '../conversation/conversation.dart';
 import '../link/ble_robot_link.dart';
+import '../link/pairing.dart';
 import '../speech/apple_speech.dart';
 import '../speech/speech.dart';
 import 'chat_log.dart';
@@ -36,6 +37,9 @@ class JarvisController {
   final ChatLog chat = ChatLog();
   final ValueNotifier<VoiceQuality?> voice = ValueNotifier(null);
   final ValueNotifier<bool> echoTest = ValueNotifier(false);
+
+  /// The robot this phone belongs to; null until its code was scanned.
+  final ValueNotifier<RobotPairing?> pairing = ValueNotifier(null);
 
   /// The language Jarvis hears and speaks, and how the phone recognises it.
   final ValueNotifier<Language> language = ValueNotifier(Language.english);
@@ -102,6 +106,8 @@ class JarvisController {
         rounds.note(up ? 'robot connected' : 'robot lost');
       });
       await _applyLanguage();
+      pairing.value = await store.loadPairing();
+      await link.setPairing(pairing.value);
       ready.value = true;
       unawaited(link.start());
     } catch (e) {
@@ -128,6 +134,14 @@ class JarvisController {
     } catch (e) {
       debugPrint('controller: voice quality unknown: $e');
     }
+  }
+
+  /// Makes this phone the phone of the robot whose code was scanned.
+  Future<void> pairWith(RobotPairing scanned) async {
+    await store.savePairing(scanned);
+    pairing.value = scanned;
+    rounds.note('paired with ${scanned.robotName}');
+    await link.setPairing(scanned);
   }
 
   /// What the phone can do in [candidate], to decide before switching.
