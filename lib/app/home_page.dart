@@ -80,6 +80,12 @@ class _HomePageState extends State<HomePage>
                   style: TextStyle(
                       color: jarvisGlow, fontSize: 15, letterSpacing: 6, fontWeight: FontWeight.w600)),
               const Spacer(),
+              if (c.chat.value.isNotEmpty)
+                IconButton(
+                  tooltip: 'New conversation',
+                  icon: const Icon(Icons.add_comment_outlined, color: Colors.white70),
+                  onPressed: () => _newConversation(context, c),
+                ),
               IconButton(
                 tooltip: 'Settings',
                 icon: const Icon(Icons.settings_outlined, color: Colors.white70),
@@ -137,6 +143,26 @@ class _HomePageState extends State<HomePage>
         ],
       ),
     );
+  }
+
+  Future<void> _newConversation(BuildContext context, JarvisController c) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF0C1320),
+        title: const Text('Start a new conversation?', style: TextStyle(color: Colors.white)),
+        content: const Text('Jarvis forgets this chat and the screen is cleared.',
+            style: TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('New conversation')),
+        ],
+      ),
+    );
+    if (yes == true) await c.newConversation();
   }
 
   static String _title(ConversationState s) => switch (s) {

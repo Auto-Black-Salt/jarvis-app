@@ -16,7 +16,11 @@ enum ConversationState { disconnected, idle, listening, thinking, speaking }
 
 /// One question and its answer.
 class Exchange {
-  const Exchange({required this.heard, required this.said, required this.emotion});
+  const Exchange({
+    required this.heard,
+    required this.said,
+    required this.emotion,
+  });
   final String heard;
   final String said;
   final String emotion;
@@ -43,24 +47,20 @@ class Conversation {
     required this.tts,
     required this.agent,
     DateTime Function() now = DateTime.now,
-  })  : _now = now,
-        _sender = SpeechSender(link: link, codec: codec, now: now);
+  }) : _sender = SpeechSender(link: link, codec: codec, now: now);
 
   static const String apology = "Sorry, I can't reach my brain right now.";
 
   /// How long the brain may take before the first sentence.
   Duration thinkingTimeout = const Duration(seconds: 20);
 
-  /// A pause this long makes the next question a new conversation.
-  static const Duration forgetAfter = Duration(minutes: 10);
-
   final RobotLink link;
   final VoiceCodec codec;
   final SpeechToText stt;
   final TextToSpeech tts;
+
   /// The brain. May be replaced between turns (new settings).
   Agent agent;
-  final DateTime Function() _now;
   final SpeechSender _sender;
 
   final _state = ValueNotifier(ConversationState.disconnected);
@@ -79,7 +79,6 @@ class Conversation {
   bool _sttReady = false;
   final List<Int16List> _early = [];
   Timer? _thinkingTimer;
-  DateTime? _lastTurnAt;
 
   /// Told what happens while listening (for the diagnostics log).
   void Function(String note)? onNote;
@@ -91,8 +90,10 @@ class Conversation {
       onNote?.call('$what: no sound arrived from the robot');
       return;
     }
-    onNote?.call('$what: ${levels.length} frames, loudness quietest ${levels.first}, '
-        'middle ${levels[levels.length ~/ 2]}, loudest ${levels.last}');
+    onNote?.call(
+      '$what: ${levels.length} frames, loudness quietest ${levels.first}, '
+      'middle ${levels[levels.length ~/ 2]}, loudest ${levels.last}',
+    );
   }
 
   ValueListenable<ConversationState> get state => _state;
@@ -124,7 +125,8 @@ class Conversation {
 
   void _onConnected(bool up) {
     if (up) {
-      if (_state.value == ConversationState.disconnected) _state.value = ConversationState.idle;
+      if (_state.value == ConversationState.disconnected)
+        _state.value = ConversationState.idle;
     } else {
       _stopEverything();
       _state.value = ConversationState.disconnected;
@@ -134,7 +136,8 @@ class Conversation {
   void _onMessage(Map<String, dynamic> message) {
     switch (message['type']) {
       case 'hello':
-        if (_state.value == ConversationState.disconnected) _state.value = ConversationState.idle;
+        if (_state.value == ConversationState.disconnected)
+          _state.value = ConversationState.idle;
         _send({
           'type': 'hello',
           'transport': 'ble',
@@ -157,7 +160,8 @@ class Conversation {
         _interrupted();
       case 'goodbye':
         _stopEverything();
-        if (_state.value != ConversationState.disconnected) _state.value = ConversationState.idle;
+        if (_state.value != ConversationState.disconnected)
+          _state.value = ConversationState.idle;
     }
   }
 
@@ -186,8 +190,6 @@ class Conversation {
 
   void _beginListening() {
     _stopEverything();
-    final last = _lastTurnAt;
-    if (last != null && _now().difference(last) > forgetAfter) agent.reset();
     _state.value = ConversationState.listening;
     _hear();
   }
@@ -233,7 +235,6 @@ class Conversation {
       _hear(); // nothing understood: keep listening
       return;
     }
-    _lastTurnAt = _now();
     await _send({'type': 'stt', 'text': text});
     await _send({'type': 'jarvis', 'state': 'thinking'});
     if (turn != _turn) return;
@@ -275,7 +276,9 @@ class Conversation {
           if (!emotionSent && known != null) {
             emotionSent = true;
             emotion = known;
-            unawaited(_send({'type': 'llm', 'emotion': robotEmotionFor(known)}));
+            unawaited(
+              _send({'type': 'llm', 'emotion': robotEmotionFor(known)}),
+            );
           }
           ready.forEach(sentences.add);
         }
@@ -321,16 +324,18 @@ class Conversation {
 
     await _send({'type': 'tts', 'state': 'stop'});
     if (turn != _turn) return;
-    _lastTurnAt = _now();
     onNote?.call('answered "${said.join(' ')}"');
-    _exchanges.add(Exchange(heard: heard, said: said.join(' '), emotion: emotion));
+    _exchanges.add(
+      Exchange(heard: heard, said: said.join(' '), emotion: emotion),
+    );
     // The robot starts listening again by itself and says so.
     _state.value = ConversationState.listening;
   }
 
   /// The robot was told to stop (the wake word, or its button).
   void _interrupted() {
-    final busy = _state.value == ConversationState.thinking ||
+    final busy =
+        _state.value == ConversationState.thinking ||
         _state.value == ConversationState.speaking;
     if (!busy) return;
     _stopEverything();
@@ -363,6 +368,8 @@ class Conversation {
   }
 
   static final _random = Random();
-  static String _newSessionId() =>
-      List.generate(8, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  static String _newSessionId() => List.generate(
+    8,
+    (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 }

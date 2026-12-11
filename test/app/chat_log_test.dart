@@ -43,6 +43,15 @@ void main() {
     expect(log.value.map((e) => e.text), ['q2', 'q3', 'q4']);
   });
 
+  test('clear empties the chat; restore brings entries back', () {
+    final log = ChatLog();
+    log.add(const Spoken(byJarvis: false, text: 'one'));
+    log.clear();
+    expect(log.value, isEmpty);
+    log.restore(const [ChatEntry(byJarvis: true, text: 'Hello again.')]);
+    expect(log.value.single.text, 'Hello again.');
+  });
+
   testWidgets('the view shows both sides of the chat', (tester) async {
     final log = ChatLog();
     log.add(const Spoken(byJarvis: false, text: 'what time is it'));

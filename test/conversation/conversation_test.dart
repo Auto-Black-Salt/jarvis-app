@@ -320,26 +320,27 @@ void main() {
     });
   });
 
-  test('the conversation is forgotten after ten quiet minutes', () {
+  test('a long quiet time does not make Jarvis forget', () {
     fakeAsync((async) {
       final rig = Rig();
       rig.stt.transcripts.addAll(['my name is Sam', 'what is my name']);
       rig.model.answers('[happy] Nice to meet you, Sam.');
-      rig.model.answers('[confused] I do not know your name.');
+      rig.model.answers('[happy] Your name is Sam.');
       rig.wake();
       rig.personSpeaks(async);
       async.elapse(const Duration(seconds: 2));
       rig.link.robotSays({'type': 'goodbye'});
 
-      async.elapse(const Duration(minutes: 11));
+      async.elapse(const Duration(hours: 9));
       rig.link.robotSays({'type': 'listen', 'state': 'start', 'mode': 'auto'});
       rig.personSpeaks(async);
       async.elapse(const Duration(seconds: 2));
-      expect(rig.model.requests.last.messages.map((m) => m.content), ['s', 'what is my name']);
+      expect(rig.model.requests.last.messages.map((m) => m.content.trim()),
+          ['s', 'my name is Sam', 'Nice to meet you, Sam.', 'what is my name']);
     });
   });
 
-  test('within ten minutes the conversation is remembered', () {
+  test('a follow-up question is asked with what came before', () {
     fakeAsync((async) {
       final rig = Rig();
       rig.stt.transcripts.addAll(['my name is Sam', 'what is my name']);

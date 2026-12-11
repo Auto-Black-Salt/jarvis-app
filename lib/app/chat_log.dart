@@ -18,6 +18,12 @@ class ChatLog extends ValueNotifier<List<ChatEntry>> {
   /// How many bubbles are kept.
   final int keep;
 
+  /// Starts a new, empty chat.
+  void clear() => value = const [];
+
+  /// Shows an earlier chat again.
+  void restore(List<ChatEntry> entries) => value = List.unmodifiable(entries);
+
   void add(Spoken spoken) {
     final entries = [...value];
     if (spoken.byJarvis && entries.isNotEmpty && entries.last.byJarvis) {

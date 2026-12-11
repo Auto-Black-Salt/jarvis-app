@@ -14,8 +14,15 @@ abstract class Tool {
 /// Holds one conversation with a model: remembers what was said, runs the
 /// tools the model asks for, and hands out the words of each final answer.
 class Agent {
-  Agent({required this.model, required this.systemPrompt, List<Tool> tools = const []})
-      : _tools = {for (final t in tools) t.spec.name: t};
+  /// [history] is an earlier conversation to carry on with.
+  Agent({
+    required this.model,
+    required this.systemPrompt,
+    List<Tool> tools = const [],
+    List<ChatMessage> history = const [],
+  }) : _tools = {for (final t in tools) t.spec.name: t} {
+    _history.addAll(history);
+  }
 
   /// How much of the conversation is sent along with each question.
   static const int maxHistory = 20;
@@ -32,6 +39,9 @@ class Agent {
 
   /// How many messages of the conversation are remembered right now.
   int get remembered => _history.length;
+
+  /// The conversation so far, without the system prompt.
+  List<ChatMessage> get history => List.unmodifiable(_history);
 
   /// Asks [userText] and returns the answer piece by piece. The stream
   /// fails with [ModelUnreachable] when the model cannot be reached. Asking

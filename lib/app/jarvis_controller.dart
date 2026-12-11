@@ -6,6 +6,7 @@ import 'package:opus_flutter/opus_flutter.dart' as opus_flutter;
 
 import '../audio/voice_codec.dart';
 import '../brain/agent.dart';
+import '../brain/chat_model.dart';
 import '../brain/openai_style_model.dart';
 import '../brain/reply_shaping.dart';
 import '../conversation/conversation.dart';
@@ -14,6 +15,7 @@ import '../speech/apple_speech.dart';
 import '../speech/speech.dart';
 import 'chat_log.dart';
 import 'diagnostics.dart';
+import 'memory_file.dart';
 import 'settings_store.dart';
 
 /// Builds the parts of the app, holds them together, and is what the screens
@@ -32,6 +34,11 @@ class JarvisController {
 
   late final Conversation conversation;
   late BrainSettings settings;
+  final MemoryFile _memory = MemoryFile();
+
+  /// The real brain. It stays (with what it remembers) while the speech
+  /// test borrows the conversation.
+  late Agent _brainAgent;
   late final TextToSpeech _tts;
   int _requestId = 100;
 
@@ -39,6 +46,9 @@ class JarvisController {
     try {
       await rounds.open();
       settings = await store.load();
+      final memory = await _memory.load();
+      chat.restore(memory.chat);
+      _brainAgent = _brain(memory.history);
       final codec = OpusVoiceCodec.open(await opus_flutter.load() as dynamic);
       _tts = TimedTextToSpeech(AppleSpeech.instance.tts, rounds);
       conversation = Conversation(
@@ -46,11 +56,17 @@ class JarvisController {
         codec: codec,
         stt: TimedSpeechToText(AppleSpeech.instance.stt, rounds),
         tts: _tts,
-        agent: _brain(),
+        agent: _brainAgent,
       )
         ..onNote = rounds.note
         ..start();
-      conversation.transcript.listen(chat.add);
+      conversation.transcript.listen((spoken) {
+        chat.add(spoken);
+        if (!echoTest.value) _remember();
+      });
+      // The brain adds the answer to what it remembers just after the last
+      // sentence is spoken.
+      conversation.exchanges.listen((_) => _remember());
       link.connected.listen((up) {
         robotConnected.value = up;
         rounds.note(up ? 'robot connected' : 'robot lost');
@@ -63,7 +79,8 @@ class JarvisController {
     }
   }
 
-  Agent _brain() => Agent(
+  Agent _brain(List<ChatMessage> history) => Agent(
+        history: history,
         model: OpenAiStyleModel(
           baseUrl: settings.baseUrl,
           apiKey: settings.apiKey,
@@ -86,8 +103,20 @@ class JarvisController {
   Future<void> saveSettings(BrainSettings next) async {
     await store.save(next);
     settings = await store.load();
-    if (!echoTest.value) conversation.agent = _brain();
+    // A new address or model carries on the same conversation.
+    _brainAgent = _brain(_brainAgent.history);
+    if (!echoTest.value) conversation.agent = _brainAgent;
   }
+
+  /// Forgets the conversation and empties the chat. Nothing else ever does.
+  Future<void> newConversation() async {
+    _brainAgent.reset();
+    chat.clear();
+    rounds.note('new conversation');
+    await _remember();
+  }
+
+  Future<void> _remember() => _memory.save(_brainAgent.history, chat.value);
 
   /// Swaps the brain for one that repeats what it hears, with a long enough
   /// patience for its 30 second wait.
@@ -95,7 +124,7 @@ class JarvisController {
     echoTest.value = on;
     rounds.mode = on ? 'echo' : 'brain';
     conversation.thinkingTimeout = Duration(seconds: on ? 45 : 20);
-    conversation.agent = on ? Agent(model: EchoModel(), systemPrompt: '') : _brain();
+    conversation.agent = on ? Agent(model: EchoModel(), systemPrompt: '') : _brainAgent;
     rounds.note(on ? 'speech test on' : 'speech test off');
   }
 
