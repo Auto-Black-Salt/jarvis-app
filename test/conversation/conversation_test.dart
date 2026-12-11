@@ -336,7 +336,7 @@ void main() {
       rig.personSpeaks(async);
       async.elapse(const Duration(seconds: 2));
       expect(rig.model.requests.last.messages.map((m) => m.content.trim()),
-          ['s', 'my name is Sam', 'Nice to meet you, Sam.', 'what is my name']);
+          ['s', 'my name is Sam', '[happy] Nice to meet you, Sam.', 'what is my name']);
     });
   });
 
