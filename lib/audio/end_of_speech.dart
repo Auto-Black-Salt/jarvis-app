@@ -17,8 +17,14 @@ class EndOfSpeechDetector {
     this.noSpeechMs = 15000,
   });
 
-  /// A frame at or above this loudness (RMS of 16-bit samples) counts as speech.
-  static const int speechRms = 600;
+  /// A frame counts as speech when it is this many times louder than the
+  /// quietest frame heard so far (the room), but the bar is never set below
+  /// [minSpeechRms] nor above [maxSpeechRms]. Loudness is the RMS of the
+  /// 16-bit samples; the robot's microphone gives about 25 for a quiet room
+  /// and 100 to 600 for a voice.
+  static const double overRoom = 4;
+  static const double minSpeechRms = 100;
+  static const double maxSpeechRms = 600;
   static const int _sampleRate = 16000;
 
   final int silenceMs;
@@ -30,6 +36,17 @@ class EndOfSpeechDetector {
   double _speechMs = 0;
   double _quietMs = 0;
   bool _finished = false;
+  double? _room;
+
+  /// Loudness of the frames since the last [takeLevels], for tuning.
+  final List<int> _levels = [];
+
+  /// The loudness (RMS) of every frame since the last call.
+  List<int> takeLevels() {
+    final out = List<int>.of(_levels);
+    _levels.clear();
+    return out;
+  }
 
   SpeechEvent add(Int16List pcm16k) {
     if (_finished || pcm16k.isEmpty) return SpeechEvent.none;
@@ -40,7 +57,11 @@ class EndOfSpeechDetector {
     for (final s in pcm16k) {
       sum += s * s;
     }
-    final isSpeech = sqrt(sum / pcm16k.length) >= speechRms;
+    final rms = sqrt(sum / pcm16k.length);
+    _levels.add(rms.round());
+    final room = _room = min(_room ?? rms, rms);
+    final bar = (room * overRoom).clamp(minSpeechRms, maxSpeechRms);
+    final isSpeech = rms >= bar;
     if (isSpeech) {
       _speechMs += frameMs;
       _quietMs = 0;
@@ -63,5 +84,7 @@ class EndOfSpeechDetector {
   void reset() {
     _elapsedMs = _speechMs = _quietMs = 0;
     _finished = false;
+    _room = null;
+    _levels.clear();
   }
 }

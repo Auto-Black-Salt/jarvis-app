@@ -81,6 +81,20 @@ class Conversation {
   Timer? _thinkingTimer;
   DateTime? _lastTurnAt;
 
+  /// Told what happens while listening (for the diagnostics log).
+  void Function(String note)? onNote;
+  int _framesHeard = 0;
+
+  void _noteLevels(String what) {
+    final levels = _detector.takeLevels()..sort();
+    if (levels.isEmpty) {
+      onNote?.call('$what: no sound arrived from the robot');
+      return;
+    }
+    onNote?.call('$what: ${levels.length} frames, loudness quietest ${levels.first}, '
+        'middle ${levels[levels.length ~/ 2]}, loudest ${levels.last}');
+  }
+
   ValueListenable<ConversationState> get state => _state;
   Stream<Exchange> get exchanges => _exchanges.stream;
 
@@ -150,6 +164,7 @@ class Conversation {
   void _onAudio(Uint8List packet) {
     if (!_hearing) return;
     final pcm = codec.decode(packet);
+    if (++_framesHeard % 50 == 0) _noteLevels('listening');
     if (_sttReady) {
       stt.addPcm(pcm);
     } else {
@@ -157,8 +172,10 @@ class Conversation {
     }
     switch (_detector.add(pcm)) {
       case SpeechEvent.ended:
+        _noteLevels('speech ended');
         _utteranceEnded();
       case SpeechEvent.noSpeech:
+        _noteLevels('nobody spoke');
         _nobodySpoke();
       case SpeechEvent.none:
         break;
@@ -182,7 +199,10 @@ class Conversation {
     _early.clear();
     _sttReady = false;
     _hearing = true;
+    _framesHeard = 0;
+    onNote?.call('listening started');
     _sttStarted = stt.start().then((_) {
+      onNote?.call('speech recognition ready');
       if (turn != _turn || !_hearing) return;
       _flushEarly();
     });

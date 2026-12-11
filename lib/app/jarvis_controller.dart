@@ -47,7 +47,9 @@ class JarvisController {
         stt: TimedSpeechToText(AppleSpeech.instance.stt, rounds),
         tts: _tts,
         agent: _brain(),
-      )..start();
+      )
+        ..onNote = rounds.note
+        ..start();
       conversation.transcript.listen(chat.add);
       link.connected.listen((up) {
         robotConnected.value = up;
