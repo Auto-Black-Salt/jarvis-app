@@ -44,7 +44,9 @@ class OpusVoiceCodec implements VoiceCodec {
     int outRate = VoiceCodec.outRate,
   }) {
     if (!_libraryLoaded) {
-      initOpus(library);
+      // The analyzer sees the package's web variant of this type; the cast is the
+      // package's own way around that.
+      initOpus(library as dynamic);
       _libraryLoaded = true;
     }
     return OpusVoiceCodec._(
