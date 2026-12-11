@@ -2,6 +2,7 @@
 // same code the app uses. For checking a server by hand:
 //
 //   dart run tool/ask.dart "What is the capital of France?"
+//   dart run tool/ask.dart "My name is Sam." "What is my name?"
 //   dart run tool/ask.dart --url http://host:1234 --model some/model "Hello"
 import 'dart:io';
 
@@ -23,7 +24,9 @@ Future<void> main(List<String> args) async {
     }
   }
   if (words.isEmpty) {
-    stderr.writeln('usage: dart run tool/ask.dart [--url U] [--model M] "question"');
+    stderr.writeln(
+      'usage: dart run tool/ask.dart [--url U] [--model M] "question"',
+    );
     exit(64);
   }
 
@@ -31,27 +34,36 @@ Future<void> main(List<String> args) async {
     model: OpenAiStyleModel(baseUrl: Uri.parse(url), model: modelName),
     systemPrompt: systemPrompt,
   );
-  final shaper = ReplyShaper();
-  final clock = Stopwatch()..start();
-  int? firstMs;
-  final raw = StringBuffer();
-  try {
-    await for (final delta in agent.reply(words.join(' '))) {
-      firstMs ??= clock.elapsedMilliseconds;
-      raw.write(delta);
-      for (final s in shaper.add(delta)) {
+  // Each argument is one question; they are asked one after the other in the
+  // same conversation, so a later one may refer to an earlier one.
+  for (final question in words) {
+    stdout.writeln('you: $question');
+    final shaper = ReplyShaper();
+    final clock = Stopwatch()..start();
+    int? firstMs;
+    final raw = StringBuffer();
+    try {
+      await for (final delta in agent.reply(question)) {
+        firstMs ??= clock.elapsedMilliseconds;
+        raw.write(delta);
+        for (final s in shaper.add(delta)) {
+          stdout.writeln('[${clock.elapsedMilliseconds} ms] say: $s');
+        }
+      }
+      for (final s in shaper.finish()) {
         stdout.writeln('[${clock.elapsedMilliseconds} ms] say: $s');
       }
+      stdout.writeln(
+        'face: ${shaper.emotion} -> robot "${robotEmotionFor(shaper.emotion ?? 'neutral')}"',
+      );
+      stdout.writeln(
+        'first words after $firstMs ms, done after ${clock.elapsedMilliseconds} ms',
+      );
+      stdout.writeln('raw: $raw');
+    } on Exception catch (e) {
+      stderr.writeln('failed: $e');
+      exit(1);
     }
-    for (final s in shaper.finish()) {
-      stdout.writeln('[${clock.elapsedMilliseconds} ms] say: $s');
-    }
-    stdout.writeln('face: ${shaper.emotion} -> robot "${robotEmotionFor(shaper.emotion ?? 'neutral')}"');
-    stdout.writeln('first words after $firstMs ms, done after ${clock.elapsedMilliseconds} ms');
-    stdout.writeln('raw: $raw');
-  } on Exception catch (e) {
-    stderr.writeln('failed: $e');
-    exit(1);
   }
   exit(0);
 }

@@ -30,6 +30,9 @@ class Agent {
   final List<ChatMessage> _history = [];
   _Run? _run;
 
+  /// How many messages of the conversation are remembered right now.
+  int get remembered => _history.length;
+
   /// Asks [userText] and returns the answer piece by piece. The stream
   /// fails with [ModelUnreachable] when the model cannot be reached. Asking
   /// again while an answer is still coming ends that answer first.

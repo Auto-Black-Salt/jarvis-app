@@ -257,6 +257,7 @@ class Conversation {
     var speaking = false;
     var failed = false;
     _transcript.add(Spoken(byJarvis: false, text: heard));
+    onNote?.call('asking the brain, with ${agent.remembered} earlier messages');
 
     _thinkingTimer = Timer(thinkingTimeout, () {
       if (turn != _turn || speaking) return;
@@ -321,6 +322,7 @@ class Conversation {
     await _send({'type': 'tts', 'state': 'stop'});
     if (turn != _turn) return;
     _lastTurnAt = _now();
+    onNote?.call('answered "${said.join(' ')}"');
     _exchanges.add(Exchange(heard: heard, said: said.join(' '), emotion: emotion));
     // The robot starts listening again by itself and says so.
     _state.value = ConversationState.listening;
