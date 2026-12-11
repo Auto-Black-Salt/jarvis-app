@@ -99,22 +99,31 @@ class BleRobotLink implements RobotLink {
     }
   }
 
-  Future<void> _write(Uint8List packet) async {
-    final c = _toRobot;
-    if (c == null) return;
-    try {
-      await c.write(packet, withoutResponse: true);
-    } catch (e) {
-      debugPrint('robot link: write failed: $e');
-    }
+  /// Writes go out one after another, in the order they were asked for, so
+  /// that the pieces of a long message are never mixed with voice frames.
+  Future<void> _writes = Future.value();
+
+  Future<void> _write(Uint8List packet) {
+    return _writes = _writes.then((_) async {
+      final c = _toRobot;
+      if (c == null) return;
+      try {
+        await c.write(packet, withoutResponse: true);
+      } catch (e) {
+        debugPrint('robot link: write failed: ');
+      }
+    });
   }
 
   @override
   Future<void> sendJson(Map<String, dynamic> message) async {
     final data = Uint8List.fromList(utf8.encode(jsonEncode(message)));
+    // All pieces are queued before anything else can be.
+    Future<void> last = Future.value();
     for (final packet in _codec.encode(FrameType.json, data)) {
-      await _write(packet);
+      last = _write(packet);
     }
+    await last;
   }
 
   @override
