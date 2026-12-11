@@ -153,6 +153,27 @@ class _SettingsPageState extends State<SettingsPage> {
                 : const Text('The robot is not connected.',
                     style: TextStyle(color: Colors.white54)),
           ),
+          const _Heading('Memory'),
+          ValueListenableBuilder(
+            valueListenable: c.notes,
+            builder: (context, notes, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  notes.isEmpty
+                      ? 'Nothing yet. Jarvis writes notes here when a conversation gets long '
+                          'or when you start a new one. They are kept on this phone and in your iCloud.'
+                      : notes,
+                  style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.35),
+                ),
+                if (notes.isNotEmpty)
+                  TextButton(
+                    onPressed: c.eraseNotes,
+                    child: const Text('Erase memory', style: TextStyle(color: Color(0xFFFF8A80))),
+                  ),
+              ],
+            ),
+          ),
           const _Heading('Speech test'),
           ValueListenableBuilder(
             valueListenable: c.echoTest,

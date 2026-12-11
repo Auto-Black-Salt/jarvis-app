@@ -34,6 +34,15 @@ class Agent {
   final String systemPrompt;
   final Map<String, Tool> _tools;
 
+  /// What Jarvis remembers from before this conversation. Told to the
+  /// model with every question, after the system prompt.
+  String notes = '';
+
+  String get _system => notes.trim().isEmpty
+      ? systemPrompt
+      : '$systemPrompt\n\nWhat you remember from earlier conversations with this person '
+          '(use it when it helps, do not recite it):\n${notes.trim()}';
+
   final List<ChatMessage> _history = [];
   _Run? _run;
 
@@ -42,6 +51,29 @@ class Agent {
 
   /// The conversation so far, without the system prompt.
   List<ChatMessage> get history => List.unmodifiable(_history);
+
+  /// The older part of the conversation: everything except about the
+  /// newest [keep] messages. What stays always starts at a question.
+  /// Empty while an answer is coming.
+  List<ChatMessage> older({required int keep}) {
+    if (_run != null) return const [];
+    var cut = (_history.length - keep).clamp(0, _history.length);
+    while (cut > 0 && cut < _history.length && _history[cut].role != 'user') {
+      cut--;
+    }
+    return _history.sublist(0, cut);
+  }
+
+  /// Takes [these] out of the conversation, if they still are its oldest
+  /// messages. Answers whether it did.
+  bool dropOldest(List<ChatMessage> these) {
+    if (these.length > _history.length) return false;
+    for (var i = 0; i < these.length; i++) {
+      if (!identical(_history[i], these[i])) return false;
+    }
+    _history.removeRange(0, these.length);
+    return true;
+  }
 
   /// Asks [userText] and returns the answer piece by piece. The stream
   /// fails with [ModelUnreachable] when the model cannot be reached. Asking
@@ -81,7 +113,7 @@ class Agent {
         final calls = <ToolCall>[];
         final text = StringBuffer();
         final events = model.send(
-          [ChatMessage(role: 'system', content: systemPrompt), ..._history],
+          [ChatMessage(role: 'system', content: _system), ..._history],
           tools: offerTools ? [for (final t in _tools.values) t.spec] : const [],
         );
         final done = Completer<void>();

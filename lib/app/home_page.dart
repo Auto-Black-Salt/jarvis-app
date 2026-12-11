@@ -151,7 +151,7 @@ class _HomePageState extends State<HomePage>
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF0C1320),
         title: const Text('Start a new conversation?', style: TextStyle(color: Colors.white)),
-        content: const Text('Jarvis forgets this chat and the screen is cleared.',
+        content: const Text('The chat is cleared. Jarvis keeps short notes of it in its memory.',
             style: TextStyle(color: Colors.white70)),
         actions: [
           TextButton(
